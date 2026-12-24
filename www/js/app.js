@@ -776,10 +776,34 @@
 
   /* ==================== 办理入住 / 编辑租客 ==================== */
 
-  function openCheckInModal(room, existingLease) {
+  async function openCheckInModal(room, existingLease) {
+    const st = S.loadState();
     const isEdit = Boolean(existingLease);
     const today = U.todayStr();
     const defaultEnd = U.addMonths(today, 12);
+
+    let draftFront = {
+      id: (isEdit && existingLease.idCardFrontImgId) || '',
+      url: '',
+      isNew: false
+    };
+    let draftBack = {
+      id: (isEdit && existingLease.idCardBackImgId) || '',
+      url: '',
+      isNew: false
+    };
+    let draftContracts = [];
+    const removedContractIds = [];
+
+    if (isEdit) {
+      if (draftFront.id) draftFront.url = (await M.getImage(draftFront.id)) || '';
+      if (draftBack.id) draftBack.url = (await M.getImage(draftBack.id)) || '';
+      const cIds = Array.isArray(existingLease.contractImgIds) ? existingLease.contractImgIds : [];
+      const loaded = await Promise.all(
+        cIds.map(async (id) => ({ id, url: (await M.getImage(id)) || '', isNew: false }))
+      );
+      draftContracts = loaded.filter((x) => x.url);
+    }
 
     const html = `
       <div class="modal-header">
@@ -857,6 +881,33 @@
         <label class="form-label">合同备注（钥匙把数、家具家电清单等）</label>
         <textarea id="tNote" class="form-control" rows="2" placeholder="如：交门禁卡2张、钥匙2把、空调遥控器1个">${isEdit ? U.escapeHtml(existingLease.note || '') : ''}</textarea>
       </div>
+      <div class="form-group">
+        <label class="form-label">🪪 身份证正反面拍照/上传（自动压缩加防盗水印）</label>
+        <div class="photo-grid">
+          <div class="photo-slot" id="ciSlotFront">
+            ${draftFront.url ? `<img src="${draftFront.url}" alt="身份证正面" />` : `<span style="font-size:24px;">🪪</span>`}
+            <span class="photo-slot-label">${draftFront.url ? '已选正面（点击更换）' : '拍照 / 上传正面'}</span>
+            <input type="file" accept="image/*" id="ciInputFront" class="hidden" />
+          </div>
+          <div class="photo-slot" id="ciSlotBack">
+            ${draftBack.url ? `<img src="${draftBack.url}" alt="身份证反面" />` : `<span style="font-size:24px;">🪪</span>`}
+            <span class="photo-slot-label">${draftBack.url ? '已选反面（点击更换）' : '拍照 / 上传反面'}</span>
+            <input type="file" accept="image/*" id="ciInputBack" class="hidden" />
+          </div>
+        </div>
+      </div>
+      <div class="form-group">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <label class="form-label" style="margin-bottom:0;" id="ciContractTitle">📄 租房合同照片 (${draftContracts.length} 页)</label>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn btn-soft btn-sm" id="ciBtnContractCam">📷 拍照</button>
+            <button type="button" class="btn btn-outline btn-sm" id="ciBtnContractGal">🖼️ 相册多选</button>
+          </div>
+        </div>
+        <input type="file" accept="image/*" capture="environment" id="ciInputContractCam" class="hidden" />
+        <input type="file" accept="image/*" multiple id="ciInputContractGal" class="hidden" />
+        <div class="contract-grid" id="ciContractGrid"></div>
+      </div>
       ${
         !isEdit
           ? `
@@ -892,7 +943,116 @@
         tWWrap.style.opacity = inc ? '0.45' : '1';
       };
 
-      sheet.querySelector('#btnSubmitLease').onclick = () => {
+      // 绑定身份证正反面选择
+      const bindDraftIdPhoto = (slotSel, inputSel, draftObj, labelName) => {
+        const slot = sheet.querySelector(slotSel);
+        const input = sheet.querySelector(inputSel);
+        slot.onclick = () => input.click();
+        input.onchange = async (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          try {
+            showToast(`正在压缩身份证${labelName}并加水印...`);
+            const dataUrl = await U.compressAndWatermarkImage(file, {
+              watermark: st.settings.watermarkText || '仅供租房登记使用'
+            });
+            draftObj.id = draftObj.id || U.genId('img');
+            draftObj.url = dataUrl;
+            draftObj.isNew = true;
+            slot.innerHTML = `
+              <img src="${dataUrl}" alt="身份证${labelName}" />
+              <span class="photo-slot-label">已选${labelName}（点击更换）</span>
+            `;
+            slot.appendChild(input);
+            showToast(`身份证${labelName}已就绪`);
+          } catch (err) {
+            showToast(err.message || '图片处理失败');
+          }
+        };
+      };
+      bindDraftIdPhoto('#ciSlotFront', '#ciInputFront', draftFront, '正面');
+      bindDraftIdPhoto('#ciSlotBack', '#ciInputBack', draftBack, '反面');
+
+      // 绑定租房合同拍照与多页相册选择
+      const cGrid = sheet.querySelector('#ciContractGrid');
+      const cTitle = sheet.querySelector('#ciContractTitle');
+      const cInputCam = sheet.querySelector('#ciInputContractCam');
+      const cInputGal = sheet.querySelector('#ciInputContractGal');
+
+      const renderDraftContracts = () => {
+        cTitle.textContent = `📄 租房合同照片 (${draftContracts.length} 页)`;
+        cGrid.innerHTML =
+          draftContracts
+            .map(
+              (c, idx) => `
+              <div class="contract-thumb" data-ci-idx="${idx}">
+                <img src="${c.url}" alt="租房合同第${idx + 1}页" />
+                <span class="contract-thumb-idx">第${idx + 1}页</span>
+              </div>
+            `
+            )
+            .join('') +
+          `
+            <div class="contract-add-tile" id="ciTileAddContract">
+              <span style="font-size:22px;">➕</span>
+              <span>添加合同页</span>
+            </div>
+          `;
+        cGrid.querySelector('#ciTileAddContract').onclick = () => cInputCam.click();
+        cGrid.querySelectorAll('.contract-thumb[data-ci-idx]').forEach((el) => {
+          el.onclick = () => {
+            const idx = Number(el.dataset.ciIdx);
+            const item = draftContracts[idx];
+            if (!item) return;
+            openLightbox(
+              item.url,
+              `<button type="button" class="btn btn-danger btn-sm" id="lbDelDraftContract">🗑️ 移除此页</button>`,
+              (act) => {
+                act.querySelector('#lbDelDraftContract').onclick = () => {
+                  if (!item.isNew && item.id) removedContractIds.push(item.id);
+                  draftContracts.splice(idx, 1);
+                  closeLightbox();
+                  renderDraftContracts();
+                };
+              }
+            );
+          };
+        });
+      };
+      renderDraftContracts();
+
+      const handleDraftContractFiles = async (fileList) => {
+        const files = Array.from(fileList || []);
+        if (!files.length) return;
+        try {
+          showToast(`正在压缩 ${files.length} 页合同照片...`);
+          for (const f of files) {
+            const dataUrl = await U.compressAndWatermarkImage(f, {
+              maxSide: 1600,
+              quality: 0.78,
+              watermark: ''
+            });
+            draftContracts.push({ id: U.genId('cimg'), url: dataUrl, isNew: true });
+          }
+          renderDraftContracts();
+          showToast(`已添加 ${files.length} 页合同`);
+        } catch (err) {
+          showToast(err.message || '合同图片处理失败');
+        }
+      };
+
+      sheet.querySelector('#ciBtnContractCam').onclick = () => cInputCam.click();
+      sheet.querySelector('#ciBtnContractGal').onclick = () => cInputGal.click();
+      cInputCam.onchange = (e) => {
+        handleDraftContractFiles(e.target.files);
+        e.target.value = '';
+      };
+      cInputGal.onchange = (e) => {
+        handleDraftContractFiles(e.target.files);
+        e.target.value = '';
+      };
+
+      sheet.querySelector('#btnSubmitLease').onclick = async () => {
         try {
           const idVal = idInput.value.trim();
           if (idVal) {
@@ -901,6 +1061,22 @@
               return;
             }
           }
+          // 先将新拍摄/选择的证件与合同照片持久化到 IndexedDB
+          if (draftFront.isNew && draftFront.url) {
+            await M.saveImage(draftFront.id, draftFront.url, { type: 'id_front' });
+          }
+          if (draftBack.isNew && draftBack.url) {
+            await M.saveImage(draftBack.id, draftBack.url, { type: 'id_back' });
+          }
+          for (const c of draftContracts) {
+            if (c.isNew && c.url) {
+              await M.saveImage(c.id, c.url, { type: 'contract' });
+            }
+          }
+          for (const delId of removedContractIds) {
+            await M.deleteImage(delId);
+          }
+
           const payload = {
             tenantName: sheet.querySelector('#tName').value,
             phone: sheet.querySelector('#tPhone').value,
@@ -913,6 +1089,9 @@
             rentDueDay: Number(sheet.querySelector('#tDueDay').value),
             waterMode: tWMode.value,
             waterFixedFee: tWMode.value === 'included' ? 0 : U.roundMoney(tWFee.value),
+            idCardFrontImgId: draftFront.url ? draftFront.id : '',
+            idCardBackImgId: draftBack.url ? draftBack.id : '',
+            contractImgIds: draftContracts.map((c) => c.id),
             emergencyContact: sheet.querySelector('#tEmergency').value,
             note: sheet.querySelector('#tNote').value
           };
