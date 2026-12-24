@@ -90,12 +90,7 @@
     });
 
     if (ui.tab === 'rooms') {
-      actionsEl.innerHTML = `
-        <button type="button" class="top-btn" id="btnQuickBatch">批量建房</button>
-        <button type="button" class="top-btn" id="btnQuickAddRoom">+ 房间</button>
-      `;
-      document.getElementById('btnQuickBatch').onclick = () => openBatchCreateRoomModal();
-      document.getElementById('btnQuickAddRoom').onclick = () => openRoomFormModal();
+      actionsEl.innerHTML = '';
       renderRoomsTab(st);
     } else if (ui.tab === 'billing') {
       actionsEl.innerHTML = `<button type="button" class="top-btn" id="btnExportCsvTop">导出表格</button>`;
@@ -269,9 +264,16 @@
           .join('')}
       </div>
 
+      <div class="room-action-bar">
+        <button type="button" class="btn btn-soft btn-sm" id="btnQuickBatch">🏢 批量建房</button>
+        <button type="button" class="btn btn-primary btn-sm" id="btnQuickAddRoom">➕ 添加房间</button>
+      </div>
+
       ${floorsHtml}
     `;
 
+    document.getElementById('btnQuickBatch').onclick = () => openBatchCreateRoomModal();
+    document.getElementById('btnQuickAddRoom').onclick = () => openRoomFormModal();
     document.getElementById('heroMeterBtn').onclick = () => {
       ui.tab = 'billing';
       ui.billingSubTab = 'meter';
@@ -2081,11 +2083,11 @@
           <span class="k">4 位数字应用锁</span>
           <button type="button" class="btn btn-outline btn-sm" id="btnConfigPin">${st.settings.pinHash ? '修改 / 关闭应用锁' : '开启应用锁'}</button>
         </div>
-        <div class="info-kv">
-          <span class="k">完整数据备份（含租客证件图）</span>
-          <div style="display:flex;gap:6px;">
-            <button type="button" class="btn btn-soft btn-sm" id="btnExportJson">导出备份</button>
-            <button type="button" class="btn btn-outline btn-sm" id="btnImportJson">导入恢复</button>
+        <div style="padding-top:10px;">
+          <div class="muted" style="margin-bottom:8px;">完整数据备份（含租客证件与合同图）</div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-soft btn-sm" id="btnExportJson">📤 导出备份</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btnImportJson">📥 导入恢复</button>
             <input type="file" accept=".json,application/json" id="inputImportJson" class="hidden" />
           </div>
         </div>
