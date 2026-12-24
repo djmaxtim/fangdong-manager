@@ -354,7 +354,7 @@
           </div>
           <div class="info-kv">
             <span class="k">水费方式</span>
-            <span class="v">${lease.waterMode === 'included' ? '已包含在房租内' : `每月固定 ¥${U.formatMoney(lease.waterFixedFee != null ? lease.waterFixedFee : st.settings.defaultWaterFee || 30)}`}</span>
+            <span class="v">${lease.waterMode === 'included' ? '已包含在房租内' : `每月固定 ¥${U.formatMoney(lease.waterFixedFee != null ? lease.waterFixedFee : st.settings.defaultWaterFee || 20)}`}</span>
           </div>
           <div class="info-kv">
             <span class="k">收租日 / 缴费周期</span>
@@ -461,7 +461,7 @@
       <div class="form-label">房间基础信息</div>
       <div class="info-kv"><span class="k">楼层 / 户型</span><span class="v">${room.floor}楼 · ${U.escapeHtml(room.layout || '标准间')}</span></div>
       <div class="info-kv"><span class="k">标准月租 / 押金</span><span class="v">¥${U.formatMoney(room.baseRent)} / ¥${U.formatMoney(room.baseDeposit)}</span></div>
-      <div class="info-kv"><span class="k">默认水费</span><span class="v">${room.waterMode === 'included' ? '已包含在房租内' : `每月固定 ¥${U.formatMoney(room.waterFixedFee != null ? room.waterFixedFee : st.settings.defaultWaterFee || 30)}`}</span></div>
+      <div class="info-kv"><span class="k">默认水费</span><span class="v">${room.waterMode === 'included' ? '已包含在房租内' : `每月固定 ¥${U.formatMoney(room.waterFixedFee != null ? room.waterFixedFee : st.settings.defaultWaterFee || 20)}`}</span></div>
 
       <div class="btn-row" style="margin-top:14px;">
         <button type="button" class="btn btn-outline btn-sm" id="btnEditRoom">编辑房间参数</button>
@@ -647,7 +647,7 @@
         </div>
         <div class="form-group" id="bWaterFeeWrap">
           <label class="form-label">固定水费 (元/月)</label>
-          <input type="number" id="bWaterFee" class="form-control" value="${S.loadState().settings.defaultWaterFee || 30}" />
+          <input type="number" id="bWaterFee" class="form-control" value="${S.loadState().settings.defaultWaterFee || 20}" />
         </div>
       </div>
       <button type="button" class="btn btn-primary btn-block" id="btnConfirmBatch">立即生成房间</button>
@@ -680,7 +680,7 @@
     const st = S.loadState();
     const isEdit = Boolean(room);
     const curWMode = isEdit ? room.waterMode || st.settings.defaultWaterMode || 'fixed' : st.settings.defaultWaterMode || 'fixed';
-    const curWFee = isEdit && room.waterFixedFee != null ? room.waterFixedFee : st.settings.defaultWaterFee || 30;
+    const curWFee = isEdit && room.waterFixedFee != null ? room.waterFixedFee : st.settings.defaultWaterFee || 20;
 
     const html = `
       <div class="modal-header">
@@ -856,8 +856,8 @@
           </select>
         </div>
         <div class="form-group">
-          <label class="form-label">每月收租日 (1-28号)</label>
-          <input type="number" id="tDueDay" class="form-control" min="1" max="28" value="${isEdit ? existingLease.rentDueDay : Math.min(28, Number(today.split('-')[2]))}" />
+          <label class="form-label">每月收租日（自动跟起租日）</label>
+          <input type="number" id="tDueDay" class="form-control" min="1" max="31" value="${isEdit ? existingLease.rentDueDay : Number(today.split('-')[2])}" />
         </div>
       </div>
       <div class="form-row">
@@ -870,7 +870,7 @@
         </div>
         <div class="form-group" id="tWaterFeeWrap" style="${(isEdit ? existingLease.waterMode : room.waterMode) === 'included' ? 'opacity:0.45;' : ''}">
           <label class="form-label">固定水费 (元/月)</label>
-          <input type="number" id="tWaterFee" class="form-control" value="${isEdit && existingLease.waterFixedFee != null ? existingLease.waterFixedFee : room.waterFixedFee != null ? room.waterFixedFee : S.loadState().settings.defaultWaterFee || 30}" ${(isEdit ? existingLease.waterMode : room.waterMode) === 'included' ? 'disabled' : ''} />
+          <input type="number" id="tWaterFee" class="form-control" value="${isEdit && existingLease.waterFixedFee != null ? existingLease.waterFixedFee : room.waterFixedFee != null ? room.waterFixedFee : st.settings.defaultWaterFee || 20}" ${(isEdit ? existingLease.waterMode : room.waterMode) === 'included' ? 'disabled' : ''} />
         </div>
       </div>
       <div class="form-group">
@@ -931,6 +931,15 @@
           idWarn.classList.remove('hidden');
         } else {
           idWarn.classList.add('hidden');
+        }
+      };
+
+      const tStartEl = sheet.querySelector('#tStart');
+      const tDueDayEl = sheet.querySelector('#tDueDay');
+      tStartEl.onchange = () => {
+        const parts = String(tStartEl.value || '').split('-');
+        if (parts.length === 3 && Number(parts[2])) {
+          tDueDayEl.value = Number(parts[2]);
         }
       };
 
@@ -1355,7 +1364,7 @@
                     ? lease.waterFixedFee
                     : room.waterFixedFee != null
                       ? room.waterFixedFee
-                      : st.settings.defaultWaterFee || 30;
+                      : st.settings.defaultWaterFee || 20;
             const total = U.roundMoney(rent + wFee);
 
             return `
@@ -1528,7 +1537,7 @@
             ? lease.waterFixedFee
             : room.waterFixedFee != null
               ? room.waterFixedFee
-              : st.settings.defaultWaterFee || 30;
+              : st.settings.defaultWaterFee || 20;
     const extraStr = (isEdit ? existingBill.extraAdjustments || [] : [])
       .map((f) => `${f.name}:${f.amount}`)
       .join('，');
@@ -2014,7 +2023,7 @@
           </div>
           <div class="form-group">
             <label class="form-label">默认固定水费 (元/月)</label>
-            <input type="number" id="setWaterFee" class="form-control" value="${st.settings.defaultWaterFee != null ? st.settings.defaultWaterFee : 30}" />
+            <input type="number" id="setWaterFee" class="form-control" value="${st.settings.defaultWaterFee != null ? st.settings.defaultWaterFee : 20}" />
           </div>
         </div>
         <div class="form-row">

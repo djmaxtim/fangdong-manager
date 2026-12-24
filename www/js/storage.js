@@ -13,7 +13,7 @@
   const DEFAULT_SETTINGS = {
     buildingName: '我的出租屋',
     defaultWaterMode: 'fixed', // 'fixed' | 'included'
-    defaultWaterFee: 30,
+    defaultWaterFee: 20,
     remindRentDays: 5,
     remindLeaseDays: 30,
     paymentNote: '请微信或支付宝转账，转账时请备注房号，谢谢配合！',
@@ -404,7 +404,7 @@
       ),
       waterMode: roomData.waterMode || st.settings.defaultWaterMode || 'fixed',
       waterFixedFee: U.roundMoney(
-        roomData.waterFixedFee != null ? roomData.waterFixedFee : st.settings.defaultWaterFee || 30
+        roomData.waterFixedFee != null ? roomData.waterFixedFee : st.settings.defaultWaterFee || 20
       ),
       status: 'vacant',
       currentLeaseId: '',
@@ -442,7 +442,7 @@
           baseDeposit,
           waterMode: cfg.waterMode || st.settings.defaultWaterMode || 'fixed',
           waterFixedFee: U.roundMoney(
-            cfg.waterFixedFee != null ? cfg.waterFixedFee : st.settings.defaultWaterFee || 30
+            cfg.waterFixedFee != null ? cfg.waterFixedFee : st.settings.defaultWaterFee || 20
           ),
           status: 'vacant',
           currentLeaseId: '',
@@ -483,7 +483,7 @@
     const startDay = Number((startDate.split('-')[2] || '1'));
     const rentDueDay = Math.max(
       1,
-      Math.min(28, Number(leaseInput.rentDueDay) || Math.min(28, startDay))
+      Math.min(31, Number(leaseInput.rentDueDay) || startDay)
     );
     const waterMode = leaseInput.waterMode || room.waterMode || st.settings.defaultWaterMode || 'fixed';
     const waterFixedFee =
@@ -494,7 +494,7 @@
               ? leaseInput.waterFixedFee
               : room.waterFixedFee != null
                 ? room.waterFixedFee
-                : st.settings.defaultWaterFee || 30
+                : st.settings.defaultWaterFee || 20
           );
 
     const lease = {
@@ -592,7 +592,7 @@
       cleanPatch.payCycleMonths = Math.max(1, Number(cleanPatch.payCycleMonths) || 1);
     }
     if (cleanPatch.rentDueDay != null) {
-      cleanPatch.rentDueDay = Math.max(1, Math.min(28, Number(cleanPatch.rentDueDay) || 1));
+      cleanPatch.rentDueDay = Math.max(1, Math.min(31, Number(cleanPatch.rentDueDay) || 1));
     }
     Object.assign(lease, cleanPatch, { updatedAt: Date.now() });
     saveState(st, 'lease_update');
@@ -623,7 +623,7 @@
             ? lease.waterFixedFee
             : room.waterFixedFee != null
               ? room.waterFixedFee
-              : st.settings.defaultWaterFee || 30;
+              : st.settings.defaultWaterFee || 20;
 
     const calc = calculateBillBreakdown({
       rentAmount: billInput.rentAmount,
@@ -635,7 +635,8 @@
     const billMonth = billInput.billMonth || U.currentMonthStr();
     const range = U.getMonthRange(billMonth);
     const dueDay = (lease && lease.rentDueDay) || 1;
-    const defaultDue = `${billMonth}-${U.pad2(Math.min(28, dueDay))}`;
+    const maxMonthDay = Number(range.end.split('-')[2] || 28);
+    const defaultDue = `${billMonth}-${U.pad2(Math.min(maxMonthDay, dueDay))}`;
 
     let bill;
     if (billInput.id) {

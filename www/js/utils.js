@@ -72,12 +72,18 @@
     return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`;
   }
 
+  function getDueDateInMonth(year, monthIndex, dueDay) {
+    const day = Math.max(1, Math.min(31, Number(dueDay) || 1));
+    const maxDay = new Date(year, monthIndex + 1, 0).getDate();
+    return new Date(year, monthIndex, Math.min(day, maxDay));
+  }
+
   function getNextDueDate(dueDay, refDateStr) {
     const ref = parseDate(refDateStr || todayStr()) || new Date();
-    const clampedDay = Math.max(1, Math.min(28, Number(dueDay) || 1));
-    let candidate = new Date(ref.getFullYear(), ref.getMonth(), clampedDay);
-    if (candidate < new Date(ref.getFullYear(), ref.getMonth(), ref.getDate())) {
-      candidate = new Date(ref.getFullYear(), ref.getMonth() + 1, clampedDay);
+    const refDay = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate());
+    let candidate = getDueDateInMonth(ref.getFullYear(), ref.getMonth(), dueDay);
+    if (candidate < refDay) {
+      candidate = getDueDateInMonth(ref.getFullYear(), ref.getMonth() + 1, dueDay);
     }
     return todayStr(candidate);
   }
