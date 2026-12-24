@@ -1,0 +1,9 @@
+node_modules/
+aliyun/fc-oss/node_modules/
+aliyun/*.zip
+android/
+.DS_Store
+*.keystore
+*.jks
+keystore-base64.txt
+.env

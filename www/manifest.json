@@ -1,0 +1,17 @@
+{
+  "name": "房东管家",
+  "short_name": "房东管家",
+  "description": "单栋楼宇房租水费、押金、租客证件合同与退租清算管理工具",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#F4F6FA",
+  "theme_color": "#2563EB",
+  "icons": [
+    {
+      "src": "./assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

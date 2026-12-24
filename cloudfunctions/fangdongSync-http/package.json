@@ -1,0 +1,9 @@
+{
+  "name": "fangdong-sync-http",
+  "version": "1.0.0",
+  "description": "房东管家国内直连多人同步 HTTP 云函数",
+  "main": "index.js",
+  "dependencies": {
+    "@cloudbase/node-sdk": "^2.9.0"
+  }
+}

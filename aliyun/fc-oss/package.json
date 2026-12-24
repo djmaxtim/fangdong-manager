@@ -1,0 +1,9 @@
+{
+  "name": "fangdong-aliyun-fc-sync",
+  "version": "1.0.0",
+  "description": "房东管家 - 阿里云函数计算 FC 3.0 + OSS 实时同步后端",
+  "main": "index.js",
+  "dependencies": {
+    "ali-oss": "^6.21.0"
+  }
+}

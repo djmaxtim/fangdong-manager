@@ -1,0 +1,186 @@
+name: Build Android APK (房东管家)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+    inputs:
+      release_notes:
+        description: '可选：自定义本次更新说明（留空则自动读取本次 Git 提交记录）'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Run core business logic tests
+        run: node --test tests/core.test.mjs
+
+      - name: Install dependencies & generate Android project
+        run: |
+          npm install
+          npx cap add android
+          npx cap sync android
+
+      - name: Set Android app icon & camera permissions
+        run: |
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          for dir in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
+            mkdir -p "android/app/src/main/res/$dir"
+            cp www/assets/icon-512.png "android/app/src/main/res/$dir/ic_launcher.png"
+            cp www/assets/icon-512.png "android/app/src/main/res/$dir/ic_launcher_round.png"
+          done
+          python3 - << 'PY'
+          p = "android/app/src/main/AndroidManifest.xml"
+          with open(p, "r", encoding="utf-8") as f:
+              xml = f.read()
+          perms = [
+              '    <uses-permission android:name="android.permission.CAMERA" />',
+              '    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />'
+          ]
+          changed = False
+          for perm in perms:
+              if perm not in xml:
+                  xml = xml.replace("<application", perm + "\n    <application", 1)
+                  changed = True
+          if changed:
+              with open(p, "w", encoding="utf-8") as f:
+                  f.write(xml)
+          PY
+
+      - name: Configure auto version & fixed release signing
+        id: sign_cfg
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          RUN_NUM: ${{ github.run_number }}
+        run: |
+          VERSION_CODE=$((100 + RUN_NUM))
+          VERSION_NAME="1.0.${RUN_NUM}"
+          echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+          echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+
+          HAS_KEYSTORE="false"
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASS" ]; then
+            printf '%s' "$KEYSTORE_B64" | tr -d '\r\n ' | base64 -d > android/app/fangdong-release.keystore
+            HAS_KEYSTORE="true"
+          fi
+          echo "signed=${HAS_KEYSTORE}" >> "$GITHUB_OUTPUT"
+
+          python3 - << 'PY'
+          import os, re
+
+          gradle_path = "android/app/build.gradle"
+          with open(gradle_path, "r", encoding="utf-8") as f:
+              content = f.read()
+
+          v_code = str(100 + int(os.environ["RUN_NUM"]))
+          v_name = "1.0." + os.environ["RUN_NUM"]
+
+          content = re.sub(r'versionCode\s+\d+', f'versionCode {v_code}', content, count=1)
+          content = re.sub(r'versionName\s+"[^"]+"', f'versionName "{v_name}"', content, count=1)
+
+          if os.environ.get("KEYSTORE_B64") and os.environ.get("KEYSTORE_PASS"):
+              content = re.sub(
+                  r'(buildTypes\s*\{\s*release\s*\{)',
+                  r'\1\n            signingConfig signingConfigs.release',
+                  content,
+                  count=1
+              )
+              signing_block = (
+                  '    signingConfigs {\n'
+                  '        release {\n'
+                  '            storeFile file("fangdong-release.keystore")\n'
+                  '            storePassword System.getenv("KEYSTORE_PASS")\n'
+                  '            keyAlias "fangdong"\n'
+                  '            keyPassword System.getenv("KEYSTORE_PASS")\n'
+                  '        }\n'
+                  '    }\n'
+                  '    buildTypes {'
+              )
+              content = content.replace("    buildTypes {", signing_block, 1)
+
+          with open(gradle_path, "w", encoding="utf-8") as f:
+              f.write(content)
+          print(f"Patched build.gradle: versionCode={v_code}, versionName={v_name}")
+          PY
+
+      - name: Build APK
+        working-directory: android
+        env:
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          if [ "${{ steps.sign_cfg.outputs.signed }}" = "true" ]; then
+            ./gradlew assembleRelease
+            cp app/build/outputs/apk/release/app-release.apk "../fangdong-manager-v${{ steps.sign_cfg.outputs.version_name }}.apk"
+          else
+            ./gradlew assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk "../fangdong-manager-v${{ steps.sign_cfg.outputs.version_name }}-debug.apk"
+          fi
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: fangdong-manager-v${{ steps.sign_cfg.outputs.version_name }}
+          path: fangdong-manager-*.apk
+
+      - name: Publish GitHub Release (direct APK download)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CUSTOM_NOTES: ${{ github.event.inputs.release_notes }}
+        run: |
+          TAG="v${{ steps.sign_cfg.outputs.version_name }}"
+          APK_FILE=$(ls fangdong-manager-*.apk | head -n 1)
+
+          if [ -n "$CUSTOM_NOTES" ]; then
+            CHANGELOG="$CUSTOM_NOTES"
+          else
+            git fetch --tags --force || true
+            PREV_TAG=$(git tag --sort=-creatordate | head -n 1)
+            if [ -n "$PREV_TAG" ]; then
+              CHANGELOG=$(git log "${PREV_TAG}..HEAD" --no-merges --pretty=format:"- %s (\`%h\`)" || true)
+            fi
+            if [ -z "$CHANGELOG" ]; then
+              CHANGELOG=$(git log -n 5 --no-merges --pretty=format:"- %s (\`%h\`)" || true)
+            fi
+          fi
+
+          {
+            echo "### 本次更新内容"
+            echo ""
+            echo "$CHANGELOG"
+            echo ""
+            echo "### 版本与安装信息"
+            echo "- 版本号：\`${TAG}\`（versionCode: \`${{ steps.sign_cfg.outputs.version_code }}\`）"
+            if [ "${{ steps.sign_cfg.outputs.signed }}" = "true" ]; then
+              echo "- 签名类型：正式固定签名（安卓手机可直接覆盖升级，保留全部本地房源、租客与账单数据）"
+            else
+              echo "- 签名类型：调试签名（未配置固定签名 Secret）"
+            fi
+          } > release_notes.md
+
+          gh release create "$TAG" "$APK_FILE" \
+            --title "房东管家 ${TAG}" \
+            --notes-file release_notes.md \
+            --latest || true

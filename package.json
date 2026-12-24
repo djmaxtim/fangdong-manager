@@ -1,0 +1,19 @@
+{
+  "name": "fangdong-manager-android",
+  "version": "1.0.0",
+  "description": "房东管家 - 单栋楼宇房租水电、押金、租客档案与退租清算安卓 App",
+  "private": true,
+  "scripts": {
+    "android:init": "npx cap add android",
+    "android:sync": "npx cap sync android",
+    "android:open": "npx cap open android",
+    "test": "node --test tests/core.test.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/core": "^6.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.0"
+  }
+}

@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#2563EB" />
+  <title>房东管家</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./assets/icon-512.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <header class="top-bar">
+      <div class="top-bar-left">
+        <h1 id="headerTitle" class="app-title">房东管家</h1>
+        <span id="syncPill" class="sync-pill offline" title="点击配置云同步">离线本地</span>
+      </div>
+      <div class="top-bar-actions" id="headerActions"></div>
+    </header>
+
+    <main id="mainContent" class="main-content"></main>
+
+    <nav class="bottom-nav" id="bottomNav" aria-label="主导航">
+      <button type="button" class="nav-item active" data-tab="rooms">
+        <span class="nav-icon">🏢</span>
+        <span class="nav-label">房态</span>
+      </button>
+      <button type="button" class="nav-item" data-tab="billing">
+        <span class="nav-icon">🧾</span>
+        <span class="nav-label">账单收租</span>
+      </button>
+      <button type="button" class="nav-item" data-tab="stats">
+        <span class="nav-icon">📊</span>
+        <span class="nav-label">统计归档</span>
+      </button>
+      <button type="button" class="nav-item" data-tab="settings">
+        <span class="nav-icon">⚙️</span>
+        <span class="nav-label">设置</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- 通用底部抽屉 / 弹窗容器 -->
+  <div id="modalOverlay" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div id="modalSheet" class="modal-sheet"></div>
+  </div>
+
+  <!-- 全屏图片预览 -->
+  <div id="lightbox" class="lightbox hidden">
+    <button type="button" id="lightboxClose" class="lightbox-close">✕</button>
+    <img id="lightboxImg" src="" alt="预览图片" />
+    <div id="lightboxActions" class="lightbox-actions"></div>
+  </div>
+
+  <!-- 隐私 PIN 锁屏 -->
+  <div id="pinLockScreen" class="pin-lock-screen hidden">
+    <div class="pin-box">
+      <div class="pin-logo">🔐</div>
+      <h2>房东管家已锁定</h2>
+      <p class="muted">请输入 4 位隐私密码解锁</p>
+      <div class="pin-dots" id="pinDots">
+        <span></span><span></span><span></span><span></span>
+      </div>
+      <div class="pin-error" id="pinError"></div>
+      <div class="pin-keypad" id="pinKeypad">
+        <button type="button" data-key="1">1</button>
+        <button type="button" data-key="2">2</button>
+        <button type="button" data-key="3">3</button>
+        <button type="button" data-key="4">4</button>
+        <button type="button" data-key="5">5</button>
+        <button type="button" data-key="6">6</button>
+        <button type="button" data-key="7">7</button>
+        <button type="button" data-key="8">8</button>
+        <button type="button" data-key="9">9</button>
+        <button type="button" data-key="clear" class="key-fn">清空</button>
+        <button type="button" data-key="0">0</button>
+        <button type="button" data-key="del" class="key-fn">⌫</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="./js/utils.js"></script>
+  <script src="./js/media-db.js"></script>
+  <script src="./js/cloud-config.js"></script>
+  <script src="./js/storage.js"></script>
+  <script src="./js/realtime-sync.js"></script>
+  <script src="./js/bill-poster.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>

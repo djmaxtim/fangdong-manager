@@ -1,0 +1,18 @@
+{
+  "appId": "com.fangdong.manager",
+  "appName": "房东管家",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "server": {
+    "cleartext": true
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  },
+  "android": {
+    "backgroundColor": "#F4F6FA",
+    "allowMixedContent": true
+  }
+}
