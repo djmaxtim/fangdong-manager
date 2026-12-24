@@ -624,17 +624,17 @@
         </div>
         <div class="form-group">
           <label class="form-label">默认户型</label>
-          <input type="text" id="bLayout" class="form-control" value="一室一厅" />
+          <input type="text" id="bLayout" class="form-control" value="朝南" />
         </div>
       </div>
       <div class="form-row">
         <div class="form-group">
           <label class="form-label">标准月租 (元)</label>
-          <input type="number" id="bRent" class="form-control" value="1500" />
+          <input type="number" id="bRent" class="form-control" value="600" />
         </div>
         <div class="form-group">
           <label class="form-label">标准押金 (元)</label>
-          <input type="number" id="bDeposit" class="form-control" value="1500" />
+          <input type="number" id="bDeposit" class="form-control" value="600" />
         </div>
       </div>
       <div class="form-row">
@@ -700,11 +700,11 @@
       <div class="form-row">
         <div class="form-group">
           <label class="form-label">标准月租 (元)</label>
-          <input type="number" id="rRent" class="form-control" value="${isEdit ? room.baseRent : 1500}" />
+          <input type="number" id="rRent" class="form-control" value="${isEdit ? room.baseRent : 600}" />
         </div>
         <div class="form-group">
           <label class="form-label">标准押金 (元)</label>
-          <input type="number" id="rDeposit" class="form-control" value="${isEdit ? room.baseDeposit : 1500}" />
+          <input type="number" id="rDeposit" class="form-control" value="${isEdit ? room.baseDeposit : 600}" />
         </div>
       </div>
       <div class="form-row">
@@ -722,7 +722,7 @@
       </div>
       <div class="form-group">
         <label class="form-label">户型 / 标签</label>
-        <input type="text" id="rLayout" class="form-control" value="${isEdit ? U.escapeHtml(room.layout || '') : '一室一厅'}" />
+        <input type="text" id="rLayout" class="form-control" value="${isEdit ? U.escapeHtml(room.layout || '') : '朝南'}" />
       </div>
       <button type="button" class="btn btn-primary btn-block" id="btnSaveRoom">保存房间</button>
     `;

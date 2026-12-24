@@ -397,10 +397,10 @@
       id: U.genId('rm'),
       floor: floorNum,
       roomNo: roomNoStr,
-      layout: roomData.layout || '一室一厅',
-      baseRent: U.roundMoney(roomData.baseRent || 1500),
+      layout: roomData.layout || '朝南',
+      baseRent: U.roundMoney(roomData.baseRent || 600),
       baseDeposit: U.roundMoney(
-        roomData.baseDeposit != null ? roomData.baseDeposit : roomData.baseRent || 1500
+        roomData.baseDeposit != null ? roomData.baseDeposit : roomData.baseRent || 600
       ),
       waterMode: roomData.waterMode || st.settings.defaultWaterMode || 'fixed',
       waterFixedFee: U.roundMoney(
@@ -422,9 +422,9 @@
     const startFloor = Math.max(1, Number(cfg.startFloor) || 1);
     const endFloor = Math.max(startFloor, Number(cfg.endFloor) || startFloor);
     const roomsPerFloor = Math.max(1, Math.min(30, Number(cfg.roomsPerFloor) || 4));
-    const baseRent = U.roundMoney(cfg.baseRent || 1500);
+    const baseRent = U.roundMoney(cfg.baseRent || 600);
     const baseDeposit = U.roundMoney(cfg.baseDeposit != null ? cfg.baseDeposit : baseRent);
-    const layout = cfg.layout || '一室一厅';
+    const layout = cfg.layout || '朝南';
     const existingNos = new Set(st.rooms.filter((r) => !r.deleted).map((r) => r.roomNo));
     const now = Date.now();
     let created = 0;
