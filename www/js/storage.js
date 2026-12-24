@@ -841,13 +841,30 @@
 
   function getCloudConfig() {
     const defaults = global.FANGDONG_CLOUD_DEFAULTS || { url: '', syncToken: '' };
-    if (!hasLocalStorage()) return Object.assign({}, defaults);
+    if (!hasLocalStorage()) {
+      return {
+        url: String(defaults.url || '').trim(),
+        syncToken: String(defaults.syncToken || '').trim()
+      };
+    }
     try {
       const raw = localStorage.getItem(CLOUD_KEY);
-      if (!raw) return Object.assign({}, defaults);
-      return Object.assign({}, defaults, JSON.parse(raw));
+      if (!raw) {
+        return {
+          url: String(defaults.url || '').trim(),
+          syncToken: String(defaults.syncToken || '').trim()
+        };
+      }
+      const saved = JSON.parse(raw) || {};
+      return {
+        url: String(saved.url || '').trim() || String(defaults.url || '').trim(),
+        syncToken: String(saved.syncToken || '').trim() || String(defaults.syncToken || '').trim()
+      };
     } catch (e) {
-      return Object.assign({}, defaults);
+      return {
+        url: String(defaults.url || '').trim(),
+        syncToken: String(defaults.syncToken || '').trim()
+      };
     }
   }
 
