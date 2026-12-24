@@ -4,6 +4,9 @@
   const S = global.FangdongStorage;
   const M = global.FangdongMediaDB;
 
+  const POLL_INTERVAL_MS = 30000; // 前台 30 秒轻量心跳（切回前台与编辑时即时同步，大幅节省阿里云 FC/OSS 额度）
+  const PUSH_DEBOUNCE_MS = 1500;  // 连续操作 1.5 秒防抖合并为 1 次推送
+
   const state = {
     status: 'offline', // 'offline' | 'connecting' | 'online' | 'syncing' | 'error'
     pollTimer: null,
@@ -17,7 +20,8 @@
     lastRevision: 0,
     lastSyncTime: '',
     lastError: '',
-    listeners: new Set()
+    listeners: new Set(),
+    lifecycleBound: false
   };
 
   function isConfigured() {
@@ -94,8 +98,18 @@
     return callHttp({ action: 'ping' });
   }
 
+  async function getLocalMediaIds() {
+    if (!M) return [];
+    const all = await M.exportAllImages();
+    return Object.keys(all || {});
+  }
+
   async function pullAndMerge(code) {
-    const res = await callHttp({ action: 'pull', code });
+    // 告知服务端本机已有哪些图片 ID，避免重复下载老照片，大幅节省 OSS 流量
+    const knownMediaIds = await getLocalMediaIds();
+    knownMediaIds.forEach((id) => state.syncedMediaIds.add(id));
+
+    const res = await callHttp({ action: 'pull', code, knownMediaIds });
     if (res && res.exists && res.data) {
       const local = S.loadState();
       const merged = S.mergeStates(local, res.data);
@@ -130,12 +144,6 @@
     state.isPushing = true;
     setStatus('syncing', '');
     try {
-      // 推送前先检查远端是否有更新版本，若有则先拉取合并，避免覆盖他人刚做的修改
-      const meta = await callHttp({ action: 'meta', code });
-      if (meta && meta.exists && Number(meta.revision || 0) > state.lastRevision) {
-        await pullAndMerge(code);
-      }
-
       const data = S.loadState();
       let media = undefined;
       const sentIds = [];
@@ -143,7 +151,7 @@
         const allImgs = await M.exportAllImages();
         const batch = {};
         let batchBytes = 0;
-        // 增量打包未同步的图片，单次请求严格控制在 4MB 以内（兼容阿里云 FC 6MB 限制）
+        // 仅增量上传尚未同步的新图片，单次严格控制在 4MB 以内
         for (const [id, dataUrl] of Object.entries(allImgs)) {
           if (state.syncedMediaIds.has(id)) continue;
           const size = dataUrl.length + id.length + 16;
@@ -156,6 +164,7 @@
           media = batch;
         }
       }
+      // 服务端执行 LWW 合并并直接返回最新 revision，省去推送前的额外 meta 请求（节省 50% 写入调用）
       const res = await callHttp({
         action: 'push',
         code,
@@ -189,11 +198,13 @@
     if (state.pushTimer) clearTimeout(state.pushTimer);
     state.pushTimer = setTimeout(() => {
       pushLocal(state.activeCode, includeMedia);
-    }, 800);
+    }, PUSH_DEBOUNCE_MS);
   }
 
   async function checkUpdates() {
     if (!state.activeCode || !isConfigured() || state.isChecking || state.isPushing) return;
+    // App 在后台或息屏时不发任何请求（0 费用）
+    if (typeof document !== 'undefined' && document.hidden) return;
     state.isChecking = true;
     try {
       const res = await callHttp({ action: 'meta', code: state.activeCode });
@@ -208,6 +219,26 @@
     }
   }
 
+  function bindLifecycleListeners() {
+    if (state.lifecycleBound) return;
+    state.lifecycleBound = true;
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && state.activeCode && isConfigured()) {
+          checkUpdates();
+        }
+      });
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('online', () => {
+        if (state.activeCode && isConfigured()) {
+          checkUpdates();
+        }
+      });
+    }
+  }
+
   async function connect(code) {
     stop();
     const clean = String(code || S.getSyncCode() || '').trim().toUpperCase();
@@ -217,15 +248,15 @@
     }
     state.activeCode = clean;
     S.setSyncCode(clean);
+    bindLifecycleListeners();
     setStatus('connecting', '');
     try {
       const wasLocalEmpty = isLocalEmpty(S.loadState());
       const pullRes = await pullAndMerge(clean);
-      // 只有当云端尚无数据，或本机已有非空数据时才推送；新设备纯空白加入只拉取不反推
       if (!pullRes.merged || !wasLocalEmpty) {
         await pushLocal(clean, true);
       }
-      state.pollTimer = setInterval(checkUpdates, 4500);
+      state.pollTimer = setInterval(checkUpdates, POLL_INTERVAL_MS);
       setStatus('online', '');
       return pullRes;
     } catch (err) {
@@ -249,7 +280,6 @@
     setStatus('offline', '');
   }
 
-  // 监听本地业务数据变更自动防抖同步
   if (S && S.subscribe) {
     S.subscribe((reason) => {
       if (reason === 'remote_sync') return;
@@ -266,6 +296,6 @@
     testConnection,
     connect,
     stop,
-    syncNow: () => (state.activeCode ? pushLocal(state.activeCode, true) : Promise.resolve())
+    syncNow: () => (state.activeCode ? pushLocal(state.activeCode, true) : Promise.resolve(false))
   };
 })(typeof window !== 'undefined' ? window : globalThis);
