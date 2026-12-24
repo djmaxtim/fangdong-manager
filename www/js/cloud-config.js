@@ -1,9 +1,9 @@
 (function (global) {
   'use strict';
 
-  // 默认留空（初始化状态），由用户在 App「设置 -> 家庭多人实时云同步」中自行填写
+  // 默认预填阿里云同步接口地址与口令（房源、租客与共享码保持空白初始化状态）
   global.FANGDONG_CLOUD_DEFAULTS = {
-    url: '',
-    syncToken: ''
+    url: 'https://fangdongsync-djievpbmok.cn-hangzhou.fcapp.run',
+    syncToken: 'fangdong2026'
   };
 })(typeof window !== 'undefined' ? window : globalThis);
